@@ -30,7 +30,7 @@ button{cursor:pointer;font-weight:800}.go{background:var(--hot);font-size:20px}
 <div class="p" id="chat"><div id="log"></div><div class="r"><input id="msg" maxlength="80" placeholder="Message likhein"><button id="send">Bhejein</button></div></div>
 <div id="joy"><i></i></div><button id="boost">BOOST</button>
 <div id="menu"><div id="box"><h1>Snake Worm Zone</h1><div id="info">Khaana khao, bade bano, dusron ko apne body se takrao.</div>
-<input id="nm" maxlength="12" placeholder="Aapka naam"><input id="srv" placeholder="Server address"><div id="skins"></div><button class="go" id="play">Start Game</button> <button id="re" hidden>Restart</button><p id="net">Online jud raha hai…</p></div></div>
+<input id="nm" maxlength="12" placeholder="Aapka naam"><input id="srv" type="hidden" value="https://snake-worm-oi.onrender.com"><div id="skins"></div><button class="go" id="play">Start Game</button> <button id="re" hidden>Restart</button><p id="net">Online jud raha hai…</p></div></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d'),W=3000,R=Math.random,TAU=Math.PI*2;
 const SK=[['#ff5d8f','#ffd1df'],['#ffd23f','#ff8c2b'],['#4be37a','#0d9c6a'],['#4cc9ff','#3a56e8'],['#b47bff','#ff7be5'],['#ff6b3d','#3b2b2b'],['#ffffff','#e63950']];
@@ -109,8 +109,6 @@ $('net').textContent='Server se jud raha hai…';
 ws.onopen=()=>{room={presence:async p=>{if(ws.readyState===1)ws.send(JSON.stringify(p))}};sync([])};
 ws.onmessage=e=>{try{sync(JSON.parse(e.data))}catch(x){}};
 ws.onclose=()=>{room=null;others.clear();solo();retry=setTimeout(connect,3000)}}
-try{$('srv').value=localStorage.getItem('swzsrv')||''}catch(e){}
-if(!$('srv').value&&location.protocol.startsWith('http')&&location.hostname!=='localhost')$('srv').value=location.origin;
 $('srv').onchange=connect;connect();
 function chat(){const t=$('msg').value.trim();if(!t)return;const n=$('nm').value.trim()||'Player';say(n,t);if(room)room.presence({m:{i:Date.now(),n,t}}).catch(()=>{});$('msg').value=''}
 $('send').onclick=chat;
