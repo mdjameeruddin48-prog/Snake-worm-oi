@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snake Worm Zone</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07313a;--panel:#0c4650ee;--ink:#f1fffb;--hot:#ff5d8f;--sun:#ffd23f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:500 14px 'Baloo 2',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;touch-action:none}
+.p{position:fixed;background:var(--panel);border-radius:12px;padding:6px 10px}
+button,input{font:inherit;color:var(--ink);border:0;border-radius:10px;padding:8px 14px;background:#12606c}
+input{user-select:text;-webkit-user-select:text;min-width:0}
+button{cursor:pointer;font-weight:800}.go{background:var(--hot);font-size:20px}
+#st{top:calc(8px + env(safe-area-inset-top,0px));left:8px}
+#lb{top:calc(8px + env(safe-area-inset-top,0px));right:8px;min-width:130px;font-size:12px;white-space:pre}
+#bar{position:fixed;top:calc(70px + env(safe-area-inset-top,0px));left:8px;display:flex;gap:6px}
+#boost{position:fixed;right:18px;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;background:var(--sun);color:#432;touch-action:none}
+#joy{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:110px;height:110px;border-radius:50%;background:#ffffff1c;touch-action:none}
+#joy i{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#fff8}
+#chat{left:8px;bottom:calc(142px + env(safe-area-inset-bottom,0px));width:min(260px,70vw);display:none}
+#log{max-height:110px;overflow:auto;overflow-wrap:anywhere}#chat div.r{display:flex;gap:4px}#msg{flex:1}
+#menu{position:fixed;inset:0;display:flex;background:#052229d9;overflow:auto;padding:16px}
+#box{margin:auto;text-align:center;width:min(340px,100%)}h1{font-size:40px;line-height:1;margin:0 0 10px;color:var(--sun);text-shadow:0 4px 0 #b8336a}
+#skins{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px}#skins button{width:40px;height:40px;border-radius:50%;padding:0}#skins .on{outline:3px solid #fff}
+#box>button,#box>input{margin:4px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="p" id="st"></div><div class="p" id="lb"></div>
+<div id="bar"><button id="pz" aria-label="Pause">⏸</button><button id="ct">💬 Chat</button><button id="mu" aria-label="Sound">🔊</button></div>
+<div class="p" id="chat"><div id="log"></div><div class="r"><input id="msg" maxlength="80" placeholder="Message likhein"><button id="send">Bhejein</button></div></div>
+<div id="joy"><i></i></div><button id="boost">BOOST</button>
+<div id="menu"><div id="box"><h1>Snake Worm Zone</h1><div id="info">Khaana khao, bade bano, dusron ko apne body se takrao.</div>
+<input id="nm" maxlength="12" placeholder="Aapka naam"><input id="srv" type="hidden" value="https://snake-worm-oi.onrender.com"><div id="skins"></div><button class="go" id="play">Start Game</button> <button id="re" hidden>Restart</button><p id="net">Online jud raha hai…</p></div></div>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d'),W=3000,R=Math.random,TAU=Math.PI*2;
+const SK=[['#ff5d8f','#ffd1df'],['#ffd23f','#ff8c2b'],['#4be37a','#0d9c6a'],['#4cc9ff','#3a56e8'],['#b47bff','#ff7be5'],['#ff6b3d','#3b2b2b'],['#ffffff','#e63950']];
+var ON=false,NB=10,MAP='#0a3d48',FE='',eye=0,mouth=0;
+let skin=0,me=null,state='menu',bots=[],food=[],others=new Map,room=null,ang=0,boost=false,deaths=0,cam={x:W/2,y:W/2},VW,VH;
+const sprites={};
+function ball(col){if(sprites[col])return sprites[col];const s=document.createElement('canvas');s.width=s.height=64;const x=s.getContext('2d'),q=x.createRadialGradient(23,20,2,32,32,31);q.addColorStop(0,'#fff');q.addColorStop(.25,col);q.addColorStop(.85,col);q.addColorStop(1,'#0006');x.fillStyle=q;x.beginPath();x.arc(32,32,31,0,TAU);x.fill();return sprites[col]=s}
+function resize(){const d=Math.min(devicePixelRatio||1,1.5);VW=innerWidth;VH=innerHeight;cv.width=VW*d;cv.height=VH*d;cv.style.width=VW+'px';cv.style.height=VH+'px';g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+const rad=s=>10+Math.min(16,Math.sqrt(s)/3),len=s=>20+s/4;
+function mk(name,k,score){const x=200+R()*(W-400),y=200+R()*(W-400);return{n:name,k,s:score,x,y,a:R()*TAU,t:[{x,y}]}}
+function addFood(x,y,v=2,glow=0){food.push({x:x??R()*W,y:y??R()*W,v,glow,c:SK[R()*SK.length|0][0]})}
+for(let i=0;i<450;i++)addFood();
+function drop(t,score){const n=Math.min(50,t.length);for(let i=0;i<n;i++){const p=t[i*t.length/n|0];addFood(p.x+R()*20-10,p.y+R()*20-10,Math.max(3,Math.min(20,score/n)),1)}}
+const BN=['Chintu','Golu','Pinky','Sheru','Bablu','Mithu','Raja','Tara','Moti','Rani','Kalu','Simba'];
+let newBot=()=>mk('🤖 '+BN[R()*BN.length|0],R()*SK.length|0,R()*R()*500);
+for(let i=0;i<10;i++)bots.push(newBot());
+let AC,mute=false,beat=0;
+function tone(f,d=.1,v=.08,type='sine'){if(!AC||mute)return;const o=AC.createOscillator(),a=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(AC.destination);o.start();o.stop(t+d)}
+setInterval(()=>{if(state!=='play')return;const m=[262,330,392,440,392,330,294,349];tone(m[beat%8],.25,.03,'triangle');if(beat%4==0)tone(m[beat%8]/4,.4,.06);beat++},240);
+function move(w,dt,fast){const sp=(fast?260:150)*dt;w.x+=Math.cos(w.a)*sp;w.y+=Math.sin(w.a)*sp;const r=rad(w.s),h=w.t[0];
+if(Math.hypot(w.x-h.x,w.y-h.y)>6)w.t.unshift({x:w.x,y:w.y});while(w.t.length>len(w.s))w.t.pop();
+for(let i=food.length-1;i>=0;i--){const f=food[i];if(Math.abs(f.x-w.x)<r+10&&Math.abs(f.y-w.y)<r+10){w.s+=f.v;food.splice(i,1);if(w===me)tone(500+R()*300,.07)}}
+if(fast&&w.s>10){w.s-=8*dt;if(R()<dt*5){const e=w.t[w.t.length-1];addFood(e.x,e.y,1,1)}}}
+function hits(w,o){if(w.tm&&w.tm===o.tm)return false;if(Math.abs(o.t[0].x-w.x)>900||Math.abs(o.t[0].y-w.y)>900)return false;const d=(rad(w.s)+rad(o.s))*.75;return o.t.some(p=>Math.hypot(p.x-w.x,p.y-w.y)<d)}
+const wall=w=>w.x<0||w.y<0||w.x>W||w.y>W;
+function die(){deaths++;drop(me.t,me.s);tone(140,.6,.2,'sawtooth');state='over';$('info').textContent='Game over! Score '+(me.s|0)+', length '+me.t.length;$('play').textContent='Phir khelein';$('re').hidden=true;$('menu').style.display='flex'}
+function update(dt){
+for(const o of others.values())o.t.forEach((p,i)=>{const q=o.to[i];if(q){p.x+=(q.x-p.x)*Math.min(1,dt*12);p.y+=(q.y-p.y)*Math.min(1,dt*12)}});
+const rivals=[...others.values()].filter(o=>o.alive);
+if(ON)bots.length=0;else while(bots.length<NB)bots.push(newBot());
+for(let i=0;i<bots.length;i++){const b=bots[i];b.think=(b.think||0)-dt;
+if(b.think<0){b.think=.2;let best=1e9,f;for(const q of food){const d=(q.x-b.x)**2+(q.y-b.y)**2;if(d<best){best=d;f=q}}b.goal=f?Math.atan2(f.y-b.y,f.x-b.x):R()*TAU;
+const nx=b.x+Math.cos(b.a)*90,ny=b.y+Math.sin(b.a)*90;if(nx<60||ny<60||nx>W-60||ny>W-60)b.goal=Math.atan2(W/2-b.y,W/2-b.x);
+else for(const o of [me&&state==='play'?me:null,...bots,...rivals])if(o&&o!==b&&o.t.some(p=>Math.hypot(p.x-nx,p.y-ny)<55)){b.goal=b.a+2.2;break}}
+turn(b,b.goal,3.2*dt);move(b,dt,false);
+if(wall(b)||[me&&state==='play'?me:null,...bots,...rivals].some(o=>o&&o!==b&&hits(b,o))){drop(b.t,b.s);bots[i]=newBot()}}
+while(food.length<450)addFood();if(food.length>800)food.splice(0,food.length-800);
+if(state==='play'){turn(me,ang,4.5*dt);move(me,dt,boost);me.safe-=dt;
+if(wall(me)||(me.safe<0&&[...bots,...rivals].some(o=>hits(me,o))))die()}
+if(me&&state!=='menu'){cam.x+=(me.x-cam.x)*Math.min(1,dt*8);cam.y+=(me.y-cam.y)*Math.min(1,dt*8)}}
+function turn(w,a,max){const d=Math.atan2(Math.sin(a-w.a),Math.cos(a-w.a));w.a+=Math.max(-max,Math.min(max,d))}
+function worm(w,glow){const r=rad(w.s),c=SK[w.k];for(let i=w.t.length-1;i>=0;i--){const p=w.t[i],x=p.x-cam.x,y=p.y-cam.y;if(Math.abs(x)>VW||Math.abs(y)>VH)continue;g.drawImage(ball(c[(i/4|0)%2]),x-r,y-r,r*2,r*2)}
+const h=w.t[0],n=w.t[1]||h,a=Math.atan2(h.y-n.y,h.x-n.x);for(const s of[-1,1]){const x=h.x-cam.x+Math.cos(a+s*.7)*r*.6,y=h.y-cam.y+Math.sin(a+s*.7)*r*.6;g.fillStyle='#fff';g.beginPath();g.arc(x,y,r*.34,0,TAU);g.fill();g.fillStyle='#123';g.beginPath();g.arc(x+Math.cos(a)*2,y+Math.sin(a)*2,r*.18,0,TAU);g.fill()}
+g.fillStyle='#fff';g.textAlign='center';g.font="800 13px 'Baloo 2',sans-serif";g.fillText(w.n,h.x-cam.x,h.y-cam.y-r-8)}
+function draw(t){g.clearRect(0,0,VW,VH);g.save();g.translate(VW/2,VH/2);
+g.fillStyle=MAP;for(let x=-(cam.x%70)-VW;x<VW;x+=70)for(let y=-(cam.y%60)-VH;y<VH;y+=60){g.beginPath();g.arc(x,y,24,0,TAU);g.fill()}
+g.strokeStyle='#ff5d8f';g.lineWidth=8;g.strokeRect(-cam.x,-cam.y,W,W);
+for(const f of food){const x=f.x-cam.x,y=f.y-cam.y;if(Math.abs(x)>VW/2+20||Math.abs(y)>VH/2+20)continue;const r=f.glow?8+Math.sin(t/150+f.x)*2:5;if(f.glow){g.globalAlpha=.3;g.drawImage(ball(f.c),x-r*2,y-r*2,r*4,r*4);g.globalAlpha=1}if(FE&&!f.glow){g.font='15px serif';g.textAlign='center';g.fillText(FE,x,y+5)}else g.drawImage(ball(f.c),x-r,y-r,r*2,r*2)}
+bots.forEach(worm);for(const o of others.values())if(o.alive)worm(o);if(me&&(state==='play'||state==='pause'))worm(me);g.restore()}
+function hud(){const all=[...bots,...[...others.values()].filter(o=>o.alive)];if(me&&state==='play')all.push(me);all.sort((a,b)=>b.s-a.s);
+const rank=all.indexOf(me)+1;$('lb').textContent='🏆 Top 10\n'+all.slice(0,10).map((w,i)=>(i+1)+'. '+w.n+'  '+(w.s|0)+(w===me?' ◀':'')).join('\n');
+$('st').textContent=me?'Score '+(me.s|0)+' | Length '+me.t.length+' | Rank '+(rank||'-'):'Ready'}
+let last=0,h=0,sendT=0;
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);draw(t);if(t-h>300){h=t;hud()}
+if(room&&t-sendT>100){sendT=t;const w={a:0,d:deaths};if(me&&state==='play'){const p=[],n=Math.min(40,me.t.length);for(let i=0;i<n;i++){const q=me.t[i*(me.t.length-1)/Math.max(1,n-1)|0];p.push(q.x|0,q.y|0)}Object.assign(w,{a:1,s:me.s|0,k:skin,e:eye,q:mouth,n:me.n,p})}room.presence({w}).catch(()=>{})}
+requestAnimationFrame(loop)}requestAnimationFrame(loop);
+const str=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:0;
+function say(name,text){const d=document.createElement('div');d.textContent=name+': '+text;$('log').append(d);while($('log').children.length>30)$('log').firstChild.remove();$('log').scrollTop=1e9;if($('chat').style.display!=='block')$('ct').textContent='💬 Naya!'}
+const seen=new Map;
+function sync(peers){const live=new Set;for(const p of peers){if(p.sameTab)continue;live.add(p.peer);const pr=p.presence||{},m=pr.m;
+if(m&&seen.get(p.peer)!==m.i){seen.set(p.peer,m.i);say(str(m.n,12),str(m.t,80))}
+const w=pr.w;if(!w)continue;let o=others.get(p.peer);
+if(o&&o.alive&&num(w.d)>o.d)drop(o.t,o.s);
+if(!o){o={t:[],to:[],d:num(w.d)};others.set(p.peer,o)}o.d=num(w.d);
+const was=o.alive;o.alive=!!w.a&&Array.isArray(w.p)&&w.p.length>1;if(!o.alive)continue;
+o.to=[];for(let i=0;i+1<Math.min(80,w.p.length);i+=2){const a={x:num(w.p[i]),y:num(w.p[i+1])},b=o.to[o.to.length-1];if(b){const n=Math.min(12,Math.hypot(a.x-b.x,a.y-b.y)/8|0);for(let j=1;j<n;j++)o.to.push({x:b.x+(a.x-b.x)*j/n,y:b.y+(a.y-b.y)*j/n})}o.to.push(a)}
+o.t=o.to.map((q,i)=>was&&o.t[i]||{x:q.x,y:q.y});o.s=num(w.s);o.k=Math.abs(w.k|0)%SK.length;o.n=str(w.n,12)||'Player';o.e=w.e|0;o.q=w.q|0}
+for(const k of others.keys())if(!live.has(k))others.delete(k);
+$('net').textContent='🟢 Online: '+([...live].filter(k=>!String(k).startsWith('bot')).length+1)+' player'}
+const solo=()=>{$('net').textContent='Server se nahi jude. Abhi bots ke saath khelein.'};
+let ws,retry;
+function connect(){clearTimeout(retry);if(ws){ws.onclose=ws.onmessage=null;ws.close()}room=null;others.clear();
+let u=$('srv').value.trim().replace(/\/+$/,'');if(!u)return solo();
+u=/^wss?:/.test(u)?u:/^https?:/.test(u)?u.replace('http','ws'):'wss://'+u;
+try{localStorage.setItem('swzsrv',$('srv').value.trim());ws=new WebSocket(u+(CODE?'/?room='+CODE:''))}catch(e){return solo()}
+$('net').textContent='Server se jud raha hai…';
+ws.onopen=()=>{room={presence:async p=>{if(ws.readyState===1)ws.send(JSON.stringify(p))}};sync([])};
+ws.onmessage=e=>{try{sync(JSON.parse(e.data))}catch(x){}};
+ws.onclose=()=>{room=null;others.clear();solo();retry=setTimeout(connect,3000)}}
+$('srv').onchange=connect;connect();
+function chat(){const t=$('msg').value.trim();if(!t)return;const n=$('nm').value.trim()||'Player';say(n,t);if(room)room.presence({m:{i:Date.now(),n,t}}).catch(()=>{});$('msg').value=''}
+$('send').onclick=chat;
+$('ct').onclick=()=>{const c=$('chat');c.style.display=c.style.display==='block'?'none':'block';$('ct').textContent='💬 Chat'};
+SK.forEach((c,i)=>{const b=document.createElement('button');b.style.background=`repeating-linear-gradient(45deg,${c[0]} 0 7px,${c[1]} 7px 14px)`;b.ariaLabel='Skin '+(i+1);b.onclick=()=>{skin=i;[...$('skins').children].forEach((x,j)=>x.className=j===i?'on':'')};$('skins').append(b)});$('skins').firstChild.className='on';
+try{$('nm').value=localStorage.getItem('swz')||''}catch(e){}
+function start(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();const n=$('nm').value.trim()||'Player';try{localStorage.setItem('swz',n)}catch(e){}me=mk(n,skin,0);me.safe=2;ang=me.a;cam={x:me.x,y:me.y};boost=false;state='play';$('menu').style.display='none';document.activeElement.blur()}
+function pause(){if(state!=='play')return;state='pause';boost=false;$('info').textContent='Game paused';$('play').textContent='Jaari rakhein';$('re').hidden=false;$('menu').style.display='flex'}
+$('play').onclick=()=>{if(state==='pause'){state='play';me.safe=2;$('menu').style.display='none';document.activeElement.blur()}else start()};
+$('re').onclick=start;$('pz').onclick=pause;$('mu').onclick=()=>{mute=!mute;$('mu').textContent=mute?'🔇':'🔊'};
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')ang=Math.atan2(e.clientY-VH/2,e.clientX-VW/2)});
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')boost=true});addEventListener('pointerup',e=>{if(e.pointerType==='mouse')boost=false});
+const joy=$('joy'),knob=joy.firstChild;
+function steer(e){const r=joy.getBoundingClientRect(),x=e.clientX-r.left-55,y=e.clientY-r.top-55,d=Math.hypot(x,y),k=Math.min(1,40/(d||1));if(d>6)ang=Math.atan2(y,x);knob.style.transform=`translate(${x*k}px,${y*k}px)`}
+joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);steer(e)};joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))steer(e)};joy.onlostpointercapture=()=>knob.style.transform='';
+const bb=$('boost');bb.onpointerdown=e=>{bb.setPointerCapture(e.pointerId);boost=true};bb.onlostpointercapture=()=>boost=false;
+const keys=new Set,DIR={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};
+function aim(){let x=0,y=0;for(const k of keys){x+=DIR[k][0];y+=DIR[k][1]}if(x||y)ang=Math.atan2(y,x)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.key==='Enter'&&e.target.id==='msg')chat();return}const k=e.key.toLowerCase();if(DIR[k]){keys.add(k);aim();e.preventDefault()}if(k===' '){boost=true;e.preventDefault()}if(k==='p'||k==='escape')pause()});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys.delete(k);aim();if(k===' ')boost=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();pause()}});
+</script><script>
+const MODES=[['🐛','Classic Survival','Bado aur zinda raho','Easy'],['🤖','Bot Battle','Bots se ladai','Medium'],['🐍','Giant Worm','Bade worm se shuru','Easy'],['🐜','Tiny Challenge','Chhote ho, bots bade','Hard'],['⚡','Speed Madness','Sab kuch tez','Hard'],['🍔','Food Rain','Khaane ki baarish','Easy'],['👹','Boss Battle','Boss ko takraao','Hard'],['🤝','Team Battle','Neeli team vs laal','Medium'],['🧩','Maze Escape','Deewar se bacho, 🏁 tak pahuncho','Hard'],['🤪','Funny Chaos','Ajeeb events','Medium']];
+const MAPS=[['Green Paradise','#14532d','#1c6b39','🍎','🦋'],['Candy Land','#8a2f6b','#a3407f','🍭','🍬'],['Lava World','#4a0d08','#7a1e0c','🌶️','🔥'],['Ice Kingdom','#12476b','#1d5f8a','🧊','❄️'],['Neon City','#120a35','#261663','💎','✨'],['Jungle','#123a22','#1f5a2c','🍌','🍃'],['Desert Storm','#7a5418','#8f6824','🌵','💨'],['Space Galaxy','#05061a','#10133a','⭐','🌠'],['Toy World','#1f4e8c','#2a63ad','🧸','🎈'],['Rainbow World','#4b2a86','#2a7f8f','🍓','🌈']];
+const CH=['Rainbow','Fire Dragon','Ice','Robot','Shark','Dinosaur','Ninja','Unicorn','Panda','Alien','Banana','Pizza','Disco','Ghost','King','Pirate','Hero','Emoji','Galaxy','Golden'];
+const HAT=['🌈','🐲','❄️','🤖','🦈','🦖','🥷','🦄','🐼','👽','🍌','🍕','🪩','👻','👑','🏴‍☠️','🦸','😜','🪐','🏆'];
+const COL=['#ff5d8f #ffd23f','#ff3d00 #ffb300','#bdefff #3aa8e8','#9aa7b4 #4b5563','#5f8fb0 #dfeef5','#4caf50 #a5d66a','#222222 #d32f2f','#ffffff #d58cff','#ffffff #222222','#7cff6b #1b8f4a','#ffe135 #b89400','#ffb347 #d8402f','#ff2bd6 #2bd9ff','#eef6ff #b7c8e6','#8e24aa #ffd700','#5d4037 #111111','#1e40ff #e11d2e','#ffd93d #ff9f1c','#3b1d80 #00c2ff','#ffd700 #b8860b'];
+SK.length=0;COL.forEach(c=>SK.push(c.split(' ')));
+let P={c:100,x:0,d:'',own:[0,1,2,3,4],k:0,map:0,e:0,q:0,n:10,df:1},mode=0,online=false,walls=[],chaos=0,fx=0,emo='',emoT=0;
+try{Object.assign(P,JSON.parse(localStorage.getItem('swzp')))}catch(e){}
+function save(){try{localStorage.setItem('swzp',JSON.stringify(P))}catch(e){}}
+function apply(){skin=P.k;eye=P.e;mouth=P.q;const m=MAPS[P.map];document.body.style.background=m[1];MAP=m[2];FE=m[3];$('pf').textContent=`Level ${1+(P.x/500|0)} | 🪙 ${P.c} | XP ${P.x|0}`;save()}
+$('box').insertAdjacentHTML('afterbegin','<p id="pf"></p>');
+$('play').insertAdjacentHTML('beforebegin','<div id="lob"></div><div id="pan"></div>');
+$('skins').hidden=true;
+const style=document.createElement('style');style.textContent='#lob,#pan{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}#lob button,#pan button{flex:1 1 45%;transition:transform .15s;box-shadow:0 0 10px #4cc9ff66}button:active{transform:scale(.92)}#pan .on{background:#ff5d8f}#load{position:fixed;inset:0;z-index:5;background:#052229;display:none;place-content:center;text-align:center;font-size:20px;padding:20px}#load b{font-size:70px;animation:s 1s linear infinite;display:block}@keyframes s{to{transform:rotate(360deg)}}#em{position:fixed;right:30px;bottom:125px;font-size:22px}';
+document.head.append(style);
+document.body.insertAdjacentHTML('beforeend','<div id="load"><b>🐛</b><div id="lt"></div></div><button id="em">😂</button>');
+$('em').onclick=()=>{emo=['😂','😎','😡','💃','🎉','🤪'][R()*6|0];emoT=performance.now()+2000;tone(700,.2,.1,'square')};
+function card(t,on,f){const b=document.createElement('button');b.textContent=t;if(on)b.className='on';b.onclick=()=>{tone(600);f()};$('pan').append(b)}
+const PAGE={
+'🎮 Game Modes':()=>MODES.forEach((m,i)=>card(`${m[0]} ${m[1]} · ${m[3]} · ${m[2]}`,false,()=>load(i))),
+'🤖 Bot Mode':()=>{[5,10,15,20].forEach(n=>card(n+' bots',P.n===n,()=>{P.n=n;show('🤖 Bot Mode')}));['Easy','Medium','Hard'].forEach((d,i)=>card(d,P.df===i,()=>{P.df=i;show('🤖 Bot Mode')}));card('▶ Bot Battle shuru',false,()=>load(1))},
+'🗺️ Maps':()=>MAPS.forEach((m,i)=>card(m[3]+' '+m[0],P.map===i,()=>{P.map=i;show('🗺️ Maps')})),
+'🐲 Characters':()=>CH.forEach((c,i)=>card(`${HAT[i]} ${c}${P.own.includes(i)?'':' 🪙100'}`,P.k===i,()=>{if(!P.own.includes(i)){if(P.c<100)return;P.c-=100;P.own.push(i)}P.k=i;show('🐲 Characters')})),
+'😜 Face':()=>{['Normal','😎 Chashma','🤪 Crazy','😴 Sleepy','😠 Angry','🤖 Robot'].forEach((t,i)=>card('Aankh: '+t,P.e===i,()=>{P.e=i;show('😜 Face')}));['Happy','👅 Tongue','😆 Laugh','😢 Sad','👹 Monster'].forEach((t,i)=>card('Muh: '+t,P.q===i,()=>{P.q=i;show('😜 Face')}))},
+'🎁 Daily Reward':()=>{const d=new Date().toDateString();card(P.d===d?'Kal phir aana':'+100 coins lo',false,()=>{if(P.d!==d){P.d=d;P.c+=100}show('🎁 Daily Reward')})},
+'⚙️ Settings':()=>card(mute?'🔇 Sound band':'🔊 Sound chalu',!mute,()=>{mute=!mute;show('⚙️ Settings')})};
+function show(k){$('pan').textContent='';PAGE[k]();apply()}
+Object.keys(PAGE).forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>show(k);$('lob').append(b)});
+function lobby(){state='menu';me=null;$('menu').style.display='flex';$('lob').style.display='flex';$('pan').textContent='';$('play').textContent='▶ Play Online';$('re').hidden=true}
+function offline(){clearTimeout(retry);if(ws){ws.onclose=ws.onmessage=ws.onopen=null;ws.close()}room=null;others.clear()}
+const oNew=newBot;newBot=()=>{const b=oNew();b.k=R()*20|0;b.e=R()*6|0;b.q=R()*5|0;b.ai=R()*3|0;if(!online&&mode===3)b.s=400+R()*500;if(!online&&mode===7){b.tm=R()<.5?1:2;b.k=b.tm===1?2:1;b.n=(b.tm===1?'🔵 ':'🔴 ')+b.n.slice(3)}return b};
+function load(m){online=m<0;ON=online;let wait=0;mode=m;if(online){NB=10;connect()}else offline();state='menu';me=null;$('menu').style.display='none';$('load').style.display='grid';
+AC=AC||new(window.AudioContext||window.webkitAudioContext)();let p=0;const funny=['Worm joote pehen raha hai…','Pizza garam ho raha hai…','Bots ko jagaya ja raha hai…'];
+const t=setInterval(()=>{p+=5;$('lt').textContent=`${p}% · ${funny[p/35|0]||'Chalo!'} · ${MAPS[P.map][0]} · ${HAT[P.k]} ${CH[P.k]}`;if(online&&!room&&p>=90){p=85;$('lt').textContent='Server se jud rahe hain… (pehli baar 1 minute tak)';if(++wait>800){clearInterval(t);$('load').style.display='none';lobby();$('info').textContent='Server connect nahi hua. Internet check karke dobara try karein.'}return}if(p>=100){clearInterval(t);$('load').style.display='none';go()}},90)}
+function go(){NB=mode===1?P.n:mode===6?5:10;bots=[];food=[];for(let i=0;i<450;i++)addFood();if(!online)for(let i=0;i<NB;i++)bots.push(newBot());
+start();walls=[];chaos=0;if(mode===2)me.s=800;if(mode===7)me.tm=1;
+if(mode===6){const b=newBot();b.n='👹 BOSS';b.s=2500;b.boss=1;b.ai=0;bots.push(b);NB=6}
+if(mode===8){for(let i=1;i<6;i++)walls.push([i*500,i%2?0:700,50,2300]);me.x=150;me.y=1500;me.a=ang=0;me.t=[{x:150,y:1500}];cam={x:150,y:1500};NB=0;bots=[]}
+cv.animate?.([{transform:'scale(1.6)'},{transform:'scale(1)'}],600)}
+function end(msg){const s=me.s|0;P.c+=s/10|0;P.x+=s;oDie();$('info').textContent=msg+' · Score '+s+' · 🪙 +'+(s/10|0);apply();$('play').textContent='🔁 Replay';$('re').hidden=false;$('re').textContent='🏠 Lobby';$('lob').style.display='none';$('pan').textContent=''}
+const oDie=die;die=()=>end('💥 Uff! Takkar ho gayi');
+const oUp=update;update=dt=>{if(!online&&mode===4)dt*=1.5;oUp(dt);if(state!=='play')return;
+for(const b of bots){if(!online&&mode===1)move(b,dt*(P.df-1)*.3,false);if(b.ai===0&&(b.boss||mode!==1||P.df>0)&&Math.hypot(me.x-b.x,me.y-b.y)<500&&b.tm!==1)b.goal=Math.atan2(me.y+Math.sin(me.a)*120-b.y,me.x+Math.cos(me.a)*120-b.x);if(b.ai===1&&R()<dt)b.goal=R()*TAU}
+if(online)return;
+if(mode===5||fx===1)for(let i=0;i<3;i++)addFood(me.x+R()*800-400,me.y+R()*800-400,3,1);
+if(mode===9&&(chaos-=dt)<0){chaos=7;fx=R()*3|0;emo=['','🍔 BAARISH!','🌀 NACHO!'][fx]||'🤪';emoT=performance.now()+2000;if(fx===2)bots.forEach(b=>b.goal=b.a+3);tone(900,.3,.1,'square')}
+if(mode===6&&!bots.some(b=>b.boss)){me.s+=500;end('🏆 Boss haar gaya!')}
+if(mode===8){if(walls.some(w=>me.x>w[0]&&me.x<w[0]+w[2]&&me.y>w[1]&&me.y<w[1]+w[3]))die();else if(me.x>2850){me.s+=300;end('🏁 Maze paar! 💃')}}};
+const oWorm=worm;worm=w=>{oWorm(w);const h=w.t[0],x=h.x-cam.x,y=h.y-cam.y,r=rad(w.s),mine=w===me,e=mine?eye:w.e|0,q=mine?mouth:w.q|0;g.textAlign='center';g.font=r*1.3+'px serif';g.fillText(HAT[w.k]||'',x,y-r*2.4);
+if(e){g.font=r*1.6+'px serif';g.fillText(['','🕶️','🌀','💤','💢','🔴'][e]||'',x,y+r*.4)}g.font=r+'px serif';g.fillText(['👄','👅','😆','💧','🦷'][q]||'',x,y+r*1.2);if(mine&&emoT>performance.now()){g.font='34px serif';g.fillText(emo,x+40,y-40)}};
+const oDraw=draw;draw=t=>{oDraw(t);g.font='22px serif';for(let i=0;i<14;i++)g.fillText(MAPS[P.map][4],(i*97+t/40)%VW,(i*173+t/25)%VH);
+if(walls.length){const ox=VW/2-cam.x,oy=VH/2-cam.y;g.fillStyle='#ffd23f';walls.forEach(w=>g.fillRect(w[0]+ox,w[1]+oy,w[2],w[3]));g.font='60px serif';g.fillText('🏁',2920+ox,1500+oy)}};
+$('play').onclick=()=>{if(state==='pause'){state='play';$('menu').style.display='none'}else load(state==='over'?mode:-1)};
+$('re').onclick=lobby;
+$('pz').onclick=()=>{pause();$('lob').style.display='none';$('pan').textContent='';$('re').textContent='🏠 Lobby'};
+lobby();apply();
+</script><script>
+[['Halloween','#1f0f2e','#3a1b4d','🎃','🦇'],['Underwater','#043a5c','#075a80','🐚','🫧'],['Dragon Kingdom','#3b0d1c','#5c1a2c','🍖','🔥'],['Royal Kingdom','#2b1d6b','#43309a','🍇','👑'],['Mystery Island','#0d3b36','#16594f','🥥','❓']].forEach(m=>MAPS.push(m));
+'Monster👾 Wizard🧙 Tiger🐯 Frog🐸 Bee🐝 Octopus🐙 Cookie🍪 Melon🍉 Cowboy🤠 Clown🤡'.split(' ').forEach((c,i)=>{const a=Array.from(c),n=c.replace(/[^A-Za-z]/g,'');CH.push(n);HAT.push(c.slice(n.length));SK.push([`hsl(${i*36} 80% 60%)`,`hsl(${i*36+90} 70% 40%)`])});
+MODES.push(['👑','King Hunt','Golden King ko dhoondo aur chhuo','Medium'],['🎯','Battle Royale','Zone chhota hoga, aakhri bacho','Hard']);
+const POW=[['⚡','Speed'],['🧲','Magnet'],['🛡️','Shield'],['✖️2','XP'],['👻','Ghost'],['❄️','Freeze'],['🍄','Giant'],['🌈','Rainbow']],on={},cool={};
+let CODE='',zone=0,playing=false,dbl=false;
+const act=k=>on[k]>performance.now();
+document.body.insertAdjacentHTML('beforeend','<div id="pw" style="position:fixed;left:8px;right:8px;top:calc(112px + env(safe-area-inset-top,0px));display:none;gap:4px;overflow-x:auto"></div>');
+POW.forEach(([i,n])=>{const b=document.createElement('button');b.textContent=i;b.title=b.ariaLabel=n;b.onclick=()=>{const t=performance.now();if(state!=='play'||cool[n]>t)return;cool[n]=t+30000;on[n]=t+6000;tone(880,.3,.15,'square');b.style.opacity=.3;setTimeout(()=>b.style.opacity=1,30000);
+if(n==='XP')dbl=true;if(n==='Giant'){const m=me;m.s+=600;setTimeout(()=>m.s=Math.max(0,m.s-600),6000)}};$('pw').append(b)});
+const oHits=hits;hits=(w,o)=>w===me&&act('Ghost')?false:oHits(w,o);
+const dieP=die;die=()=>{if(act('Shield')){on.Shield=0;me.safe=2;me.x=Math.max(40,Math.min(W-40,me.x));me.y=Math.max(40,Math.min(W-40,me.y));me.a=ang=me.a+Math.PI;tone(300,.4,.2);return}dieP()};
+const oMove=move;move=(w,dt,f)=>{if(w!==me&&act('Freeze'))dt*=.4;if(w===me&&act('Speed'))dt*=1.4;oMove(w,dt,f)};
+const nb=newBot;newBot=()=>{const b=nb();if(playing&&mode===11)b.gone=1;return b};
+const oGo=go;go=()=>{playing=false;for(const k in cool)delete cool[k];for(const k in on)delete on[k];[...$('pw').children].forEach(b=>b.style.opacity=1);dbl=false;oGo();
+if(mode===10){const k=newBot();Object.assign(k,{n:'👑 KING',s:1500,k:14,king:1,ai:2});bots.push(k);NB=6}
+if(mode===11){zone=2100;NB=0}playing=true;$('pw').style.display='flex'};
+const oEnd=end;end=m=>{const s=me.s|0;P.g=(P.g||0)+1;P.best=Math.max(P.best||0,s);if(dbl)P.x+=s;$('pw').style.display='none';oEnd(m)};
+const oLob=lobby;lobby=()=>{ON=false;CODE='';$('pw').style.display='none';oLob();$('lob').style.display='flex'};
+const up=update;update=dt=>{up(dt);if(state!=='play')return;
+if(act('Magnet'))for(const f of food){const dx=me.x-f.x,dy=me.y-f.y;if(Math.hypot(dx,dy)<220){f.x+=dx*dt*5;f.y+=dy*dt*5}}
+if(act('Rainbow'))me.k=(performance.now()/120|0)%20;else me.k=skin;
+if(online)return;
+if(mode===10){const k=bots.find(b=>b.king);if(!k||Math.hypot(k.x-me.x,k.y-me.y)<rad(k.s)+60){P.c+=200;end('👑 King tak pahunch gaye! +200 🪙')}}
+if(mode===11){zone=Math.max(250,zone-18*dt);const out=w=>Math.hypot(w.x-W/2,w.y-W/2)>zone;bots=bots.filter(b=>!b.gone&&!out(b));if(out(me))die();else if(!bots.length){P.c+=200;end('🏆 Battle Royale jeet gaye!')}}};
+const dr=draw;draw=t=>{dr(t);if(state!=='play')return;const x=8,y=165,S=90,k=S/W;g.fillStyle='#000a';g.fillRect(x,y,S,S);
+const dot=(w,c,r=2)=>{g.fillStyle=c;g.beginPath();g.arc(x+w.x*k,y+w.y*k,r,0,TAU);g.fill()};
+bots.forEach(b=>dot(b,'#ff5d8f'));for(const o of others.values())if(o.alive)dot(o.t[0],'#4cc9ff');dot(me,'#fff',3);g.textAlign='left';g.font='800 13px sans-serif';
+const king=!online&&bots.find(b=>b.king);if(king){dot(king,'#ffd700',5);g.fillStyle='#ffd700';g.fillText('👑 '+(Math.hypot(king.x-me.x,king.y-me.y)/10|0)+' m',x,y+S+16)}
+if(mode===11&&!online){g.strokeStyle='#ff3d00';g.lineWidth=6;g.beginPath();g.arc(W/2-cam.x+VW/2,W/2-cam.y+VH/2,zone,0,TAU);g.stroke()}
+if(online){g.fillStyle='#fff';g.fillText(room?`🟢 ${[...others.keys()].filter(i=>!i.startsWith('bot')).length+1} online${CODE?' · Room '+CODE:''}`:'🔴 Dobara jud raha hai…',x,y+S+16)}};
+function add(name,fn){PAGE[name]=fn;const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(name);$('lob').append(b)}
+add('🔒 Private Room',()=>{const i=document.createElement('input');i.placeholder='Room code';i.maxLength=4;
+card('➕ Room banayein',false,()=>{CODE=Math.random().toString(36).slice(2,6).toUpperCase();load(-1)});$('pan').append(i);card('🚪 Join karein',false,()=>{const c=i.value.trim().toUpperCase();if(c.length===4){CODE=c;load(-1)}})});
+add('👤 Profile',()=>card(`${$('nm').value||'Player'} · Games ${P.g||0} · Best ${P.best||0}`,false,()=>{}));
+</script></body></html>
