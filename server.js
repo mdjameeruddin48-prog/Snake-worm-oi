@@ -2,7 +2,8 @@ const http=require('http'),fs=require('fs'),path=require('path'),{WebSocketServe
 const web=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8'});fs.createReadStream(path.join(__dirname,'index.html')).pipe(r)});
 const wss=new WebSocketServer({server:web,maxPayload:4096});
 let id=0;
-wss.on('connection',ws=>{
+wss.on('connection',(ws,req)=>{
+  ws.room=(new URL(req.url,'http://x').searchParams.get('room')||'').toUpperCase().slice(0,4);
   if(wss.clients.size>30)return ws.close();
   ws.id='p'+(++id);ws.state={};ws.count=0;
   ws.on('message',d=>{
@@ -19,7 +20,7 @@ const bots=NAMES.map((n,i)=>spawn({id:'bot'+i,n:'🤖 '+n,k:i%7,d:0}));
 const radius=s=>10+Math.min(16,Math.sqrt(s||0)/3);
 function bodies(skip){
   const list=bots.filter(o=>o!==skip&&o.wait<=0).map(o=>({s:o.s,p:o.t}));
-  for(const c of wss.clients){const w=c.state&&c.state.w;if(!w||!w.a||!Array.isArray(w.p))continue;
+  for(const c of wss.clients){if(c.room)continue;const w=c.state&&c.state.w;if(!w||!w.a||!Array.isArray(w.p))continue;
     const p=[];for(let i=0;i+1<Math.min(80,w.p.length);i+=2)p.push([w.p[i],w.p[i+1]]);list.push({s:w.s,p})}
   return list;
 }
@@ -41,6 +42,6 @@ setInterval(()=>{
   stepBots();
   const fake=botPeers();
   const all=[...wss.clients].filter(c=>c.readyState===1&&c.state);
-  for(const c of all)if(c.bufferedAmount<65536)c.send(JSON.stringify(all.filter(o=>o!==c).map(o=>({peer:o.id,presence:o.state})).concat(fake)));
+  for(const c of all)if(c.bufferedAmount<65536)c.send(JSON.stringify(all.filter(o=>o!==c&&o.room===c.room).map(o=>({peer:o.id,presence:o.state})).concat(c.room?[]:fake)));
 },100);
 web.listen(process.env.PORT||3000,()=>console.log('Snake Worm Zone server chalu hai'));
