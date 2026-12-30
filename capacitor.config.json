@@ -1,1 +1,5 @@
 {"appId":"com.snakeworm.zone","appName":"Snake Worm Zone","webDir":"www"}
+  "appName": "Snake Worm Zone",
+  "webDir": "www",
+  "server": { "url": "https://snake-worm-oi.onrender.com" }
+}
