@@ -15,7 +15,7 @@ wss.on('connection',(ws,req)=>{
 });
 setInterval(()=>wss.clients.forEach(c=>c.count=0),1000);
 // Server bots: hamesha online, sab players ko ek jaise dikhte hain
-const W=3000,R=Math.random,NAMES=['Chintu','Golu','Pinky','Sheru','Bablu','Mithu','Raja','Tara'];
+const W=3000,R=Math.random,NAMES=['Max','Leo','Pinky','Rocky','Buddy','Milo','Rex','Luna'];
 function spawn(b){const x=200+R()*(W-400),y=200+R()*(W-400);return Object.assign(b,{x,y,a:R()*6.28,s:R()*300,t:[[x,y]],wait:0,turn:0})}
 const bots=NAMES.map((n,i)=>spawn({id:'bot'+i,n:' '+n,k:i%7,d:0}));
 const radius=s=>10+Math.min(16,Math.sqrt(s||0)/3);
